@@ -1,6 +1,6 @@
 # RX 6800 XT 爆音、鼠标卡顿与 101 ms 的显卡中断
 
-2026 年 12 月 5 日 · Windows 11 26H2
+2026 年 12 月 5 日 · Windows 11 26H2 · 单台机器的排查与缓解记录
 
 我的电脑有时会突然爆一声，同时鼠标卡一下。视频快进或暂停是比较容易遇到的场景。我用 Windows Performance Recorder（WPR）抓到了几次故障，看到 AMD 驱动在提交 MPO 画面时有约 **101 ms 的 DPC 等待**，音频错误紧跟着出现。
 
@@ -21,7 +21,16 @@
 
 一开始我用轻量脚本记录 CPU、DPC/ISR 和线程唤醒延迟，主要用它圈定事件时间。之后用 WPR 抓音频和系统事件，在出现爆音后保存记录。第一轮有三次音频故障紧跟在约 101 ms 的图形 DPC 后面。第二轮我加了 GPU 活动和 CPU 采样调用栈，用来确定时间花在了哪一步。
 
-第二轮跟踪覆盖约 8 分 27 秒，跟踪摘要显示丢失事件与缓冲区均为 0。本地时间 21:32 左右的四次异常都落在逻辑 CPU 0 上，DPC 持续 **101.19–101.25 ms**。几次 Windows 音频故障事件出现在对应 DPC 结束后约 **1–2 ms**。下面是其中一次调用栈，由外层到内层，省略了中间部分帧。
+第二轮用 WPR 的 `Audio.light` 与 `GPU.light` 配置在内存中录制。跟踪覆盖约 8 分 27 秒，摘要显示丢失事件与缓冲区均为 0。四次长 DPC 都运行在逻辑 CPU 0 上，之后约 **1–2 ms** 内出现首条 Windows 音频故障事件。下面的时间来自同一份跟踪，采用 UTC+8。
+
+| DPC 开始时间（12 月 4 日） | DPC 耗时 | DPC 结束至首条音频故障事件 |
+| --- | ---: | ---: |
+| 21:32:15.3988 | 101.2055 ms | 0.9812 ms |
+| 21:32:15.8962 | 101.2475 ms | 1.6862 ms |
+| 21:32:17.2656 | 101.2414 ms | 1.0148 ms |
+| 21:32:19.8470 | 101.1945 ms | 1.7097 ms |
+
+下面是其中一次调用栈，由外层到内层，省略了中间部分帧。
 
 ```text
 dxgkrnl.sys!DpiFdoDpcForIsr
@@ -42,9 +51,9 @@ MPO 是 Windows 的多平面叠加功能，允许显卡的显示硬件在输出�
 | --- | --- | --- | --- |
 | WPR 抓到故障时 | 关闭（`0`） | 开启 | 爆音伴随鼠标卡顿，多次留下约 101 ms 的图形 DPC 和随后的音频故障 |
 | 当场应用电源设置后 | 最大电源节省（`2`） | 开启 | 未重启，视频快进、暂停时的爆音明显减少 |
-| 重启后 | 最大电源节省（`2`） | 关闭 | 截至整理本文，日常使用中还没再听到爆音 |
+| 12 月 5 日 16:30 重启后 | 最大电源节省（`2`） | 关闭 | 截至当日记录，日常使用中还没再听到爆音 |
 
-我在两个故障跟踪里都查到了改动前的接电设置值，重启后也核对了活动电源计划。ASPM 单独改动有可观察到的改善。关闭 MPO 后的结果来自两项设置一起用，单独关 MPO 的效果没测过。
+我在两个故障跟踪里都查到了改动前的接电设置值，重启后也核对了活动电源计划和 `OverlayTestMode=5`。ASPM 单独改动有可观察到的改善。关闭 MPO 后的结果来自两项设置一起用，单独关 MPO 的效果没测过。重启后的结论来自日常使用中的观察，尚无等时长、同场景的 WPR 对照，也没有做帧率测试。当前效果可作为别人的排查线索，长期结果有待观察。
 
 ASPM 控制链路空闲时是否尝试进入低功耗状态。它可能改变了显卡操作的时序，让长等待更难触发。跟踪没有记录实际 PCIe 链路状态，因此目前只能把这当作假设。[微软的 PCIe 链接状态电源管理说明](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/pci-express-settings-link-state-power-management)
 
@@ -62,6 +71,8 @@ powercfg /query SCHEME_CURRENT SUB_PCIEXPRESS ASPM
 ```
 
 若要提交驱动问题，建议带上显卡型号、驱动和 Windows 版本、触发动作、WPR 调用栈摘要，以及每次改设置后的表现。[AMD Bug Report Tool](https://www.amd.com/en/resources/support-articles/faqs/AMDBRT.html) · [Windows Performance Recorder 文档](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/windows-performance-recorder)
+
+社区里也有 RX 6650 XT 用户记录了浏览器内的爆音和鼠标卡顿。两个案例的症状相似，可以参考对方的复现场景和解决经过。[r/AMDHelp 的 RX 6000 系列讨论](https://www.reddit.com/r/AMDHelp/comments/1u2tfym/bug_rx_6000_series_mouse_cursor_stutters_and/)
 
 ## English summary
 
