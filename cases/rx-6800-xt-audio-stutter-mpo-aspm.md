@@ -1,10 +1,10 @@
 # RX 6800 XT 爆音、鼠标卡顿与 101 ms 的显卡中断
 
-2026 年 12 月 5 日 · Windows 11 26H2 · 单台机器的排查与缓解记录
+2026 年 12 月 5 日发布，12 月 7 日补充复测 · Windows 11 26H2
 
 我的电脑有时会突然爆一声，同时鼠标卡一下。视频快进或暂停是比较容易遇到的场景。我用 Windows Performance Recorder（WPR）抓到了几次故障，看到 AMD 驱动在提交 MPO 画面时有约 **101 ms 的 DPC 等待**，音频错误紧跟着出现。
 
-**对我这台最有用的线索是 PCIe 链接状态电源管理。** 我把接电设置从「关闭」改到「最大电源节省」，没重启就明显少爆了。后来重启让「关闭 MPO」也生效，写这篇时还没再听到爆音。全程保持 165 Hz。
+**我这台在保持 PCIe 最大电源节省、关闭 MPO 并重启后，之前会爆音的场景里已经听不到爆音了。** 单独改 PCIe 省电时，爆音先明显减少。12 月 7 日复测确认，同样的场景现在偶尔还有轻微画面掉帧，声音能正常继续。全程保持 165 Hz。
 
 ## 测试环境
 
@@ -51,9 +51,16 @@ MPO 是 Windows 的多平面叠加功能，允许显卡的显示硬件在输出�
 | --- | --- | --- | --- |
 | WPR 抓到故障时 | 关闭（`0`） | 开启 | 爆音伴随鼠标卡顿，多次留下约 101 ms 的图形 DPC 和随后的音频故障 |
 | 当场应用电源设置后 | 最大电源节省（`2`） | 开启 | 未重启，视频快进、暂停时的爆音明显减少 |
-| 12 月 5 日 16:30 重启后 | 最大电源节省（`2`） | 关闭 | 截至当日记录，日常使用中还没再听到爆音 |
+| 12 月 5 日 16:30 重启后 | 最大电源节省（`2`） | 关闭 | 当天日常使用中没有再听到爆音 |
+| 12 月 7 日复测反馈 | 最大电源节省（`2`） | 关闭 | 以前会爆音的同类操作只出现轻微画面掉帧，没有听到爆音 |
 
-我在两个故障跟踪里都查到了改动前的接电设置值，重启后也核对了活动电源计划和 `OverlayTestMode=5`。ASPM 单独改动有可观察到的改善。关闭 MPO 后的结果来自两项设置一起用，单独关 MPO 的效果没测过。重启后的结论来自日常使用中的观察，尚无等时长、同场景的 WPR 对照，也没有做帧率测试。当前效果可作为别人的排查线索，长期结果有待观察。
+我在两个故障跟踪里都查到了改动前的接电设置值，重启后也核对了活动电源计划和 `OverlayTestMode=5`。ASPM 单独改动有可观察到的改善。关闭 MPO 后的结果来自两项设置一起用，单独关 MPO 的效果没测过。
+
+### 关闭 MPO 后的本地记录
+
+轻量脚本从 12 月 5 日 **21:23:54** 记录到 12 月 6 日 **01:47:48**（UTC+8），覆盖约 **4 小时 24 分钟**，共写入 **63,130 条系统采样**。这段期间记录器线程最长一次唤醒延后为 **66.8 ms**，没有达到 100 ms 的记录。脚本按约 250 ms 采样性能计数器，线程唤醒延后是另一项调度指标。复测中「没有听到爆音」来自实际使用，尚无重启后的 WPR 音频事件或逐次 DPC 对照。
+
+12 月 6 日重启后脚本没有自动启动，直到 12 月 7 日 **01:24:53** 才续录。期间的使用反馈和脚本采样覆盖范围分别以各自的时间为准。
 
 ASPM 控制链路空闲时是否尝试进入低功耗状态。它可能改变了显卡操作的时序，让长等待更难触发。跟踪没有记录实际 PCIe 链路状态，因此目前只能把这当作假设。[微软的 PCIe 链接状态电源管理说明](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/pci-express-settings-link-state-power-management)
 
@@ -76,4 +83,4 @@ powercfg /query SCHEME_CURRENT SUB_PCIEXPRESS ASPM
 
 ## English summary
 
-On an RX 6800 XT (Adrenalin 26.11.2, Windows 11 26H2, DisplayPort at 165 Hz), audio crackles sometimes coincided with a brief mouse freeze, with video seeks and pauses among the observed triggers. WPR captured four ~101 ms DPCs in the AMD driver's MPO flip path in the second trace, each followed by audio glitch events. Switching PCIe Link State Power Management from **Off** to **Maximum power savings** reduced the glitches before reboot. With that setting retained and MPO disabled after reboot, I haven't noticed another glitch as of this write-up. The display stayed at 165 Hz. MPO-disabled with ASPM off was not tested.
+On an RX 6800 XT (Adrenalin 26.11.2, Windows 11 26H2, DisplayPort at 165 Hz), audio crackles sometimes coincided with a brief mouse freeze, with video seeks and pauses among the observed triggers. WPR captured four ~101 ms DPCs in the AMD driver's MPO flip path in the second trace, each followed by audio glitch events. Switching PCIe Link State Power Management from **Off** to **Maximum power savings** reduced the glitches before reboot. After rebooting with MPO disabled and that PCIe setting retained, I could repeat the previously problematic activity with only a slight video frame drop and **no audible crackle**, as of the December 7 follow-up. The display stayed at 165 Hz. The lightweight logger recorded about 4 hours 24 minutes after the change, with a maximum observed thread wake delay of 66.8 ms. It did not monitor audio. MPO disabled with ASPM off was not tested.
