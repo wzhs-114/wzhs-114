@@ -3,7 +3,7 @@
 ## 排障与 QA 记录
 
 - [Windows 11 上 RX 6800 XT 爆音和鼠标卡顿的排查记录](./cases/rx-6800-xt-audio-stutter-mpo-aspm.md) — 用 WPR 抓到 AMD 驱动 MPO 路径约 101 ms 的显卡 DPC，并记录 PCIe 省电对照与关闭 MPO 后的复测
-- [endfield-audio-link](https://github.com/wzhs-114/endfield-audio-link) — 《明日方舟：终末地》公告音效静音异常（EF-AUDIO-001），通过采样与静音对照定位到独立 Qt 网页音频会话，并提供 Windows Core Audio 外部音量联动工具
+- [arknights-web-audio-qa](https://github.com/wzhs-114/arknights-web-audio-qa) — 《明日方舟》与《明日方舟：终末地》PC 端网页音频调查。对比罗德岛动态频道、公告与网页活动。录屏和采样显示，《终末地》公告与活动共用同一条 Windows 音频会话，游戏内四项音量归零后，只有公告切换仍有声。附 [17 段实测数据](https://github.com/wzhs-114/arknights-web-audio-qa/blob/main/docs/data/windows.csv) 和 [音量联动工具](https://github.com/wzhs-114/arknights-web-audio-qa/blob/main/docs/tool-usage.md)。
 
 ## 开源贡献
 
